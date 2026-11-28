@@ -15,12 +15,24 @@ Agent systems produce audit trails that must be **tamper-evident** and **verifia
 Agent actions → Log entries → Can anyone verify nothing was removed/modified?
 ```
 
-Standard logs can be silently truncated or modified. Transparency logs (like Certificate Transparency, Sigstore Rekor) solve this with **Merkle trees** and **inclusion proofs**.
+Standard logs can be silently truncated or modified.
 
 ## The Solution: Transparency Protocol
 
 ```
 Agent → Signed Envelope → Append-only Log → Merkle Tree → Inclusion Proof → Anyone can verify
+```
+
+```mermaid
+flowchart LR
+    A[Agent action] --> B[Signed envelope Ed25519]
+    B --> C[Append-only log with prev_id chain]
+    C --> D[Merkle tree root commit]
+    D --> E[Inclusion proof: envelope at index N]
+    E --> F[Anyone verifies without full log]
+    style B fill:#f96,stroke:#333
+    style D fill:#f96,stroke:#333
+    style F fill:#6f6,stroke:#333,color:#fff
 ```
 
 **Key properties:**
@@ -30,12 +42,12 @@ Agent → Signed Envelope → Append-only Log → Merkle Tree → Inclusion Proo
 - **Server-registered keys** — prevents "first-key-wins" attacks
 - **Canonical JSON** — sorted keys, fixed timestamp format for cross-language parity
 
-## Parity Story (from SEIF)
+## Metric
 
-> **327 envelopes diverged** between Go and TypeScript implementations because:
-> 1. **HTML escaping** — Go `json.Marshal` escapes `<` `>` `&`; TypeScript `JSON.stringify` doesn't
-> 2. **Random map ordering** — Go 1.21 had non-deterministic map iteration; 1.22+ sorts keys
-> 3. **Timestamp precision** — RFC3339 vs RFC3339Nano
+**327 envelopes diverged** between Go and TypeScript implementations during SEIF parity testing, caused by:
+1. HTML escaping — Go `json.Marshal` escapes `<` `>` `&`; TypeScript `JSON.stringify` doesn't
+2. Random map ordering — Go 1.21 non-deterministic map iteration; 1.22+ sorts keys
+3. Timestamp precision — RFC3339 vs RFC3339Nano
 
 **Fix:** Canonical envelope ID computation with sorted keys + RFC3339Nano timestamps.
 
@@ -46,7 +58,7 @@ go mod download
 go build -o verify ./cmd/verify
 ```
 
-## Quick Start
+## How to run
 
 ```bash
 # Run interactive demo
@@ -66,6 +78,7 @@ go run ./demo
 
 ### Envelope
 Signed log entry with chain linkage:
+
 ```go
 type Envelope struct {
     ID        string          // sha256(payload + prevID + timestamp + metadata)
@@ -80,6 +93,7 @@ type Envelope struct {
 
 ### InclusionProof
 Proves envelope at index is in log:
+
 ```go
 type InclusionProof struct {
     EnvelopeID string   // envelope being proven
@@ -92,6 +106,7 @@ type InclusionProof struct {
 
 ### ConsistencyProof
 Proves log only appended between two sizes:
+
 ```go
 type ConsistencyProof struct {
     OldRoot  string
@@ -105,9 +120,6 @@ type ConsistencyProof struct {
 ## CLI Usage
 
 ```bash
-# Build
-go build -o verify ./cmd/verify
-
 # Generate inclusion proof for envelope
 ./verify -prove abc123def456
 
@@ -149,11 +161,6 @@ go build -o verify ./cmd/verify
 
 🛡️  Step 5: Tamper detection
   ✅ Tampered envelope correctly REJECTED
-
-📊 Parity Story: 327 envelopes diverged because:
-  1. HTML escaping in payload
-  2. Random map ordering
-  3. Timestamp precision
 ```
 
 ## Origin
@@ -167,7 +174,7 @@ Adapted for **Go 1.22+** with `crypto/ed25519` and canonical JSON.
 |---------|-------------|
 | [authority-by-selection](https://github.com/and2carvalho/authority-by-selection) | Execution reconciliation blocks prompt injection |
 | [governed-commit-agent](https://github.com/and2carvalho/governed-commit-agent) | Agent only commits byte-level delta you approved |
-| [agent-room-demo](https://github.com/and2carvalho/agent-room-demo) | Multi-agent comm with loop protection |
+| [agent-room-demo](https://github.com/and2carvalho/agent-room-demo) | Multi-Agent Comm with loop protection |
 
 ## License
 
